@@ -1,0 +1,4 @@
+[custom.all.pack-core]
+type   = "local"
+path   = "."
+ipkg   = "pack-core.ipkg"

@@ -1,0 +1,11 @@
+package pack-core
+
+authors    = "stefan-hoeck"
+brief      = "Core types and functionas for the pack package manager"
+sourcedir  = "src"
+depends    = base
+           , elab-util
+           , filepath
+           , idris2
+
+modules = Pack.Path
