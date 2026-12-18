@@ -1,8 +1,7 @@
 module Pack.Path
 
-import Data.FilePath
-import Data.FilePath.File
-import Idris.Package.Types
+import public Data.FilePath
+import public Data.FilePath.File
 
 %default total
 
@@ -40,6 +39,8 @@ export
 isHtmlBody : Body -> Bool
 isHtmlBody = (Just "html" ==) . extension
 
+||| Parses a string and converts it to a relative path.
+export
 toRelPath : String -> Path Rel
 toRelPath s = case the FilePath (fromString s) of
   FP (PAbs _ sx) => PRel sx
@@ -85,17 +86,6 @@ export infixl 8 <->
 export
 (<->) : Cast a Body => Cast b Body => a -> b -> Body
 x <-> y = the Body (cast x) <+> "-" <+> cast y
-
-||| Convert a package version to a file path body.
-export
-Cast PkgVersion Body where
-  cast = fromMaybe "0" . parse . show
-
-||| Convert a package version to a file path body.
-export
-Cast (Maybe PkgVersion) Body where
-  cast Nothing  = "0"
-  cast (Just v) = cast v
 
 ||| Convert a relative file path to an absolute one by appending
 ||| it to the given parent directory.
