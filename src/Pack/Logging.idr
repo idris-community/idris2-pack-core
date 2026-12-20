@@ -1,11 +1,27 @@
 module Pack.Logging
 
-import Control.Monad.MErr
+import Control.Monad.Elin
 import Data.String
 import Derive.Prelude
 
 %default total
 %language ElabReflection
+
+||| Interface for writing a logging string
+public export
+interface MErr m => Logging m where
+  putLogMsg : String -> m es ()
+
+||| Interface for getting an answer for a prompt
+public export
+interface Logging m => Prompt m where
+  prompt : m es String
+
+export %inline
+Logging (Elin World) where putLogMsg = putStrLn
+
+export %inline
+Prompt (Elin World) where prompt = map trim getLine
 
 --------------------------------------------------------------------------------
 --          Logging
@@ -51,16 +67,6 @@ record LogRef where
   constructor MkLogRef
   level : LogLevel
 
-||| Interface for writing a logging string
-public export
-interface MErr m => Logging m where
-  putLogMsg : String -> m es ()
-
-||| Interface for getting an answer for a prompt
-public export
-interface Logging m => Prompt m where
-  prompt : m es String
-
 printLogMessage :
      {auto _ : Logging m}
   -> {auto _ : Interpolation logLevel}
@@ -90,8 +96,7 @@ parameters {auto lg  : Logging m}
   ||| to the beginning of the first one.
   export
   log : (lvl : LogLevel) -> (msg : Lazy String) -> m es ()
-  log lvl msg =
-    when (lvl >= ref.level) $ printLogMessage lvl msg []
+  log lvl msg = when (lvl >= ref.level) $ printLogMessage lvl msg []
 
   ||| Logs an idented list of values to stdout if the given log level
   ||| is greater than or equal than the (auto-implicit) reference level `ref`.
@@ -130,7 +135,7 @@ parameters {auto lg  : Logging m}
   export %inline
   info : (msg  : Lazy String) -> m es ()
   info = log Info
-  
+
   ||| Alias for `log ref Cache`.
   |||
   ||| Note: Most of the time `ref` is automatically being extracted from
@@ -138,7 +143,7 @@ parameters {auto lg  : Logging m}
   export %inline
   cache : (msg  : Lazy String) -> m es ()
   cache = log Cache
-  
+
   ||| Alias for `log ref Warning`.
   |||
   ||| Note: Most of the time `ref` is automatically being extracted from
