@@ -29,3 +29,5 @@ jobs:
         uses: actions/checkout@v7
       - name: Build lib
         run: pack install pack-core
+      - name: Test lib
+        run: pack test pack-core
