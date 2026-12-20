@@ -1,0 +1,9 @@
+package pack-core-test
+
+authors    = "stefan-hoeck"
+sourcedir  = "src"
+depends    = pack-core
+           , hedgehog
+
+main       = Main
+executable = "pack-core-test"

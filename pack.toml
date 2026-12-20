@@ -2,3 +2,4 @@
 type   = "local"
 path   = "."
 ipkg   = "pack-core.ipkg"
+test   = "test/test.ipkg"
