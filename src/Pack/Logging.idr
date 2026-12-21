@@ -1,6 +1,6 @@
 module Pack.Logging
 
-import Control.Monad.Elin
+import public Control.Monad.Elin
 import Data.String
 import Derive.Prelude
 
@@ -69,6 +69,28 @@ record LogRef where
   constructor MkLogRef
   level : LogLevel
 
+||| Assembles a (possibly multi-line) log message from a
+||| log level and one or more log messages.
+export
+logMessage :
+     {auto _ : Interpolation logLevel}
+  -> (lvl : logLevel)
+  -> (msg : String)
+  -> (msgs : List String)
+  -> String
+logMessage lvl msg msgs =
+  let prefx      := "[ \{lvl} ] "
+      baseIndent := replicate (length prefx) ' '
+      fst        := multiline prefx baseIndent msg
+      rem        := msgs >>= multiline "\{baseIndent}- " "\{baseIndent}  "
+   in unlines $ fst ++ rem
+
+  where
+    multiline : (fstPrefix, restPrefix, msg : String) -> List String
+    multiline fstPrefix restPrefix msg =
+      let s::ss := lines msg | [] => [fstPrefix]
+       in "\{fstPrefix}\{s}" :: map (\s => "\{restPrefix}\{s}") ss
+
 printLogMessage :
      {auto _ : Logging m}
   -> {auto _ : Interpolation logLevel}
@@ -76,18 +98,7 @@ printLogMessage :
   -> (msg : String)
   -> (msgs : List String)
   -> m es ()
-printLogMessage lvl msg msgs =
-  let prefx      := "[ \{lvl} ] "
-      baseIndent := replicate (length prefx) ' '
-      fst        := multiline prefx baseIndent msg
-      rem        := msgs >>= multiline "\{baseIndent}- " "\{baseIndent}  "
-   in putLogMsg (unlines $ fst ++ rem)
-
-  where
-    multiline : (fstPrefix, restPrefix, msg : String) -> List String
-    multiline fstPrefix restPrefix msg =
-      let s::ss := lines msg | [] => [fstPrefix]
-       in "\{fstPrefix}\{s}" :: map (\s => "\{restPrefix}\{s}") ss
+printLogMessage lvl msg msgs = putLogMsg (logMessage lvl msg msgs)
 
 parameters {auto lg  : Logging m}
            {auto ref : LogRef}
