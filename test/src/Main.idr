@@ -1,6 +1,12 @@
 module Main
 
+import Logging
+import Hedgehog
+
 %default total
 
 main : IO ()
-main = putStrLn "pack-core tests successful"
+main =
+  test
+    [ Logging.props
+    ]

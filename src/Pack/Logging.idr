@@ -10,15 +10,17 @@ import Derive.Prelude
 ||| Interface for writing a logging string
 public export
 interface MErr m => Logging m where
+  constructor MkLogging
   putLogMsg : String -> m es ()
 
 ||| Interface for getting an answer for a prompt
 public export
 interface Logging m => Prompt m where
+  constructor MkPrompt
   prompt : m es String
 
 export %inline
-Logging (Elin World) where putLogMsg = putStrLn
+Logging (Elin World) where putLogMsg = putStr
 
 export %inline
 Prompt (Elin World) where prompt = map trim getLine
