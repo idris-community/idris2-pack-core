@@ -9,7 +9,7 @@ import Derive.Prelude
 
 ||| Interface for writing a logging string
 public export
-interface MErr m => Logging m where
+interface MCancel m => Logging m where
   constructor MkLogging
   putLogMsg : String -> m es ()
 
