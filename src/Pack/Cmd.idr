@@ -1,74 +1,18 @@
 module Pack.Cmd
 
 import Data.String
-import System
-import System.Directory
-import System.File
 import System.Escape
-import public Pack.Cmd.Arg
-import public Pack.Logging
+import System.Directory
+import public Pack.Cmd.Interface
 
 %default total
 
 -- lineBufferedCmd : Env => CmdArgList -> CmdArgList
 -- lineBufferedCmd args = lineBufferingCmd %search ++ args
 
-public export
-data SysErr : Type where
-  CmdErr    : CmdArgList -> (code : Nat) -> SysErr
-  NoCurDir  : SysErr
-  ChangeDir : String -> SysErr
-
 setCmd : CmdArgList -> SysErr -> SysErr
-setCmd args (CmdErr _ c) = CmdErr args c
-setCmd _    x            = x
-
-public export
-interface Prompt m => Run m where
-  ||| Tries to run a system command while logging its output.
-  covering
-  sysAndLog : Has SysErr es => LogRef => LogLevel -> CmdArgList -> m es ()
-
-  ||| Tries to run a system command returning its output
-  covering
-  sysRun : Has SysErr es => CmdArgList -> m es String
-
-  ||| True if the given path exists in the file system
-  rawExists : String -> m es Bool
-
-  ||| Returns the path of the current directory (if any)
-  rawCurDir : m es (Maybe String)
-
-  ||| Changes the current directory to the given path
-  rawChgDir : Has SysErr es => String -> m es ()
-
-logCmdOutput :
-     {auto ref : LogRef}
-  -> (lvl : LogLevel)
-  -> (msg : String)
-  -> IO ()
-logCmdOutput lvl msg =
-  when (msg /= "" && lvl >= ref.level) $ putStr (logMessage lvl msg [])
-
-export
-Run (Elin World) where
-  -- TODO: line buffering
-  sysAndLog lvl cmd = do
-    n <- liftIO $ runProcessingOutput (logCmdOutput lvl) (escapeCmd cmd)
-    case n of
-      0 => pure ()
-      _ => throw (CmdErr cmd $ cast n)
-
-  sysRun cmd = do
-    (s,0) <- liftIO $ run (escapeCmd cmd) | (_,n) => throw (CmdErr cmd $ cast n)
-    pure s
-
-  rawExists = exists
-
-  rawCurDir = liftIO currentDir
-
-  rawChgDir s =
-    liftIO (changeDir s) >>= \b => when (not b) (throw $ ChangeDir s)
+setCmd args (Sys _ c) = Sys args c
+setCmd _    x         = x
 
 parameters {auto irun : Run m}
            {auto herr : Has SysErr es}
@@ -167,156 +111,117 @@ parameters {auto irun : Run m}
   inDir dir act =
     curDir >>= \cur => guarantee (chgDir dir >> act dir) (dropErrs $ chgDir cur)
 
--- ||| Returns the names of entries in a directory
--- export
--- entries :
---      {auto _ : HasIO io}
---   -> (dir : Path Abs)
---   -> EitherT PackErr io (List Body)
--- entries dir = do
---   ss <- eitherIO (DirEntries dir) (listDir "\{dir}")
---   pure (mapMaybe parse ss)
---
--- ||| Returns the names of toml files in a directory
--- export
--- tomlFiles :  {auto _ : HasIO io}
---   -> (dir : Path Abs)
---   -> EitherT PackErr io (List Body)
--- tomlFiles dir = filter isTomlBody <$> entries dir
---
--- ||| Returns the names of toml files in a directory
--- export
--- htmlFiles :  {auto _ : HasIO io}
---   -> (dir : Path Abs)
---   -> EitherT PackErr io (List Body)
--- htmlFiles dir = filter isHtmlBody <$> entries dir
---
--- ||| Returns the names of entries in the current directory
--- export
--- currentEntries : HasIO io => EitherT PackErr io (List Body)
--- currentEntries = curDir >>= entries
---
--- ||| Copy a directory.
--- export
--- copyDir : HasIO io => (from,to : Path Abs) -> EitherT PackErr io ()
--- copyDir from to = do
---   mkParentDir to
---   sys ["cp", "-r", from, to]
---
--- ||| Copy a whole directory into the given parent directory.
--- export
--- copyDirInto : HasIO io => (from,parent : Path Abs) -> EitherT PackErr io ()
--- copyDirInto from parent = do
---   mkDir parent
---   sys ["cp", "-r", from, "\{parent}/"]
---
--- ||| Tries to find the first file, the body of which returns `True` for
--- ||| the given predicate.
--- export
--- findInParentDirs :  {auto _ : HasIO io}
---   -> (Body -> Bool)
---   -> Path Abs
---   -> EitherT PackErr io (Maybe (File Abs))
--- findInParentDirs p (PAbs d sb) = go sb
---   where go : SnocList Body -> EitherT PackErr io (Maybe (File Abs))
---         go [<]       = pure Nothing
---         go (sb :< b) =
---           let dir := PAbs d (sb :< b)
---            in do
---              (h :: _) <- filter p <$> entries dir | Nil => go sb
---              pure $ Just (MkF dir h)
---
--- ||| Tries to find the first file, the body of which return `True` for
--- ||| the given predicate, in each parent directory.
--- ||| Will stop the aggregation at the first encountered `PermissionDenied`.
--- export
--- findInAllParentDirs :  {auto _ : HasIO io}
---   -> (Body -> Bool)
---   -> Path Abs
---   -> EitherT PackErr io (List (File Abs))
--- findInAllParentDirs p = go []
---
---   where
---     go : List (File Abs) -> Path Abs -> EitherT PackErr io (List (File Abs))
---     go presentRes currD = do
---       Just af <-
---         catchE
---           (findInParentDirs p currD)
---           (handlePermissionDenied presentRes)
---         | Nothing => pure presentRes
---       let nextRes := af::presentRes
---       case parentDir $ parent af of
---         Just parentD => go nextRes $ assert_smaller currD parentD
---         Nothing      => pure nextRes
---
---       where
---         -- If we get a PermissionDenied FileError when some `pack.toml` where
---         -- already found, then we simply pretend that `findInParentDirs`
---         -- couldn't find anything above. Otherwise we forward the error.
---         -- (See github #386)
---         handlePermissionDenied :
---              (presentRes : List (File Abs))
---           -> PackErr
---           -> EitherT PackErr io (Maybe (File Abs))
---         handlePermissionDenied (_::_) (DirEntries path PermissionDenied) =
---           pure Nothing
---         handlePermissionDenied _ err = throwE err
---
--- mkTmpDir : HasIO io => (pd : PackDirs) => EitherT PackErr io TmpDir
--- mkTmpDir = go 100 0
---
---   where
---     go : Nat -> Nat -> EitherT PackErr io TmpDir
---     go 0     _ = throwE NoTmpDir
---     go (S k) n =
---       let Just body := Body.parse ".tmp\{show n}" | Nothing => go k (S n)
---           dir       := pd.cache /> body
---        in do
---          False <- exists dir | True => go k (S n)
---          when (n > 50) $
---            warn {ref = MkLogRef Info}
---              """
---              Too many temporary directories. Please remove all `.tmpXY`
---              directories in `\{pd.cache}` or run `pack gc` to let pack
---              clean them up.
---              """
---          mkDir dir
---          pure (TD dir)
---
--- export
--- withTmpDir :
---      {auto _ : HasIO io}
---   -> {auto _ : PackDirs}
---   -> (TmpDir => EitherT PackErr io a)
---   -> EitherT PackErr io a
--- withTmpDir f = do
---   td <- mkTmpDir
---   finally (rmDir tmpDir) f
---
---   --------------------------------------------------------------------------------
---   --         File Access
---   --------------------------------------------------------------------------------
---
--- ||| Delete a file.
--- export
--- rmFile : HasIO io => (f : File Abs) -> EitherT PackErr io ()
--- rmFile f = when !(fileExists f) $ sys ["rm", f]
---
--- ||| Tries to read the content of a file
--- export covering
--- read : HasIO io => File Abs -> EitherT PackErr io String
--- read fn = eitherIO (ReadFile fn) (readFile "\{fn}")
---
--- ||| Reads the content of a file if it exists, otherwise
--- ||| returns the given alternative string.
--- export covering
--- readIfExists :  {auto _ : HasIO io}
---   -> (file : File Abs)
---   -> (alt  : String)
---   -> EitherT PackErr io String
--- readIfExists file alt = do
---   True <- fileExists file | False => pure alt
---   read file
+  ||| Returns the names of entries in a directory
+  export
+  entries : (dir : Path Abs) -> m es (List Body)
+  entries dir = mapMaybe parse <$> rawEntries "\{dir}"
+
+  ||| Returns the names of toml files in a directory
+  export
+  tomlFiles : (dir : Path Abs) -> m es (List Body)
+  tomlFiles dir = filter isTomlBody <$> entries dir
+
+  ||| Returns the names of toml files in a directory
+  export
+  htmlFiles : (dir : Path Abs) -> m es (List Body)
+  htmlFiles dir = filter isHtmlBody <$> entries dir
+
+  ||| Returns the names of entries in the current directory
+  export
+  currentEntries : m es (List Body)
+  currentEntries = curDir >>= entries
+
+  ||| Copy a directory.
+  export covering
+  copyDir : (from,to : Path Abs) -> m es ()
+  copyDir from to = mkParentDir to >> sys ["cp", "-r", from, to]
+
+  ||| Copy a whole directory into the given parent directory.
+  export covering
+  copyDirInto : (from,parent : Path Abs) -> m es ()
+  copyDirInto from p = mkDir p >> sys ["cp", "-r", from, "\{p}/"]
+
+  ||| Tries to find the first file, the body of which returns `True` for
+  ||| the given predicate.
+  export
+  findInParentDirs : (Body -> Bool) -> Path Abs -> m es (Maybe $ File Abs)
+  findInParentDirs p (PAbs d sb) = go sb
+    where
+      go : SnocList Body -> m es (Maybe $ File Abs)
+      go [<]       = pure Nothing
+      go (sb :< b) =
+        let dir := PAbs d (sb :< b)
+         in do
+           Just h <- find p <$> entries dir | Nothing => go sb
+           pure $ Just (MkF dir h)
+
+  ||| Tries to find the first file, the body of which return `True` for
+  ||| the given predicate, in each parent directory.
+  ||| Will stop the aggregation at the first encountered `PermissionDenied`.
+  export
+  findAllInParentDirs : (Body -> Bool) -> Path Abs -> m es (List $ File Abs)
+  findAllInParentDirs p = go []
+
+    where
+      ctch : List a -> SysErr -> m es (Maybe b)
+      ctch (_::_) (DirEntries _ PermissionDenied) = pure Nothing
+      ctch _      x                               = throw x
+
+      go : List (File Abs) -> Path Abs -> m es (List $ File Abs)
+      go r dir = do
+        Just af <- handleError _ (ctch r) (findInParentDirs p dir) | _ => pure r
+        case parentDir $ parent af of
+          Just pdir => go (af::r) $ assert_smaller dir pdir
+          Nothing   => pure (af::r)
+
+  mkTmpDir : (pd : PackDirs) => m es TmpDir
+  mkTmpDir = go 100 0
+
+    where
+      go : Nat -> Nat -> m es TmpDir
+      go 0     _ = throw NoTmpDir
+      go (S k) n =
+        let Just body := Body.parse ".tmp\{show n}" | Nothing => go k (S n)
+            dir       := pd.cache /> body
+         in do
+           False <- exists dir | True => go k (S n)
+           when (n > 50) $
+             warn {ref = MkLogRef Info}
+               """
+               Too many temporary directories. Please remove all `.tmpXY`
+               directories in `\{pd.cache}` or run `pack gc` to let pack
+               clean them up.
+               """
+           mkDir dir
+           pure (TD dir)
+
+  export
+  withTmpDir : PackDirs => (TmpDir => m es a) -> m es a
+  withTmpDir f = do
+    td <- mkTmpDir
+    guarantee f (dropErrs $ rmDir tmpDir)
+
+--------------------------------------------------------------------------------
+--         File Access
+--------------------------------------------------------------------------------
+
+  ||| Delete a file.
+  export
+  rmFile : (f : File Abs) -> m es ()
+  rmFile f = when !(fileExists f) $ sys ["rm", f]
+
+  ||| Tries to read the content of a file
+  export covering %inline
+  read : File Abs -> m es String
+  read = rawReadFile . interpolate
+
+  ||| Reads the content of a file if it exists, otherwise
+  ||| returns the given alternative string.
+  export covering
+  readIfExists : (file : File Abs) -> (alt : String) -> m es String
+  readIfExists file alt = do
+    True <- fileExists file | False => pure alt
+    read file
 --
 -- ||| Tries to write a string to a file.
 -- ||| The file's parent directory is created if

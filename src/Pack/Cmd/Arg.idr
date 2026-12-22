@@ -65,6 +65,13 @@ escapeCmd = unwords . map manageArg . cmdArgList
     manageArg $ Escapable s = escapeArg s
     manageArg $ NoEscape s  = s
 
+export
+Eq CmdArgList where (==) = (==) `on` escapeCmd
+
+export
+Show CmdArgList where
+  showPrec p c = showParens (p >= App) (escapeCmd c)
+
 namespace CmdArg
 
   ||| Concatenate two command line arguments into one.
