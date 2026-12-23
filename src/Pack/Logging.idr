@@ -1,19 +1,12 @@
 module Pack.Logging
 
-import public Control.Monad.Elin
 import Data.String
 import Derive.Prelude
+import Pack.Util
+import public Control.Monad.Elin
 
 %default total
 %language ElabReflection
-
-||| This puts a value in quotes during interpolation.
-|||
-||| Note: If the interpolated string contains additional quote
-||| characters, these will *not* be escaped.
-export
-quote : Interpolation a => a -> String
-quote v = "\"\{v}\""
 
 ||| Interface for writing a logging string
 public export

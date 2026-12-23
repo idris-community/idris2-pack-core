@@ -177,3 +177,31 @@ Ord InstallType where
   compare (App _)  Library  = GT
   compare Library  Library  = EQ
   compare (App b1) (App b2) = compare b1 b2
+
+--------------------------------------------------------------------------------
+--          DBName
+--------------------------------------------------------------------------------
+
+||| Name of a package collection. This must be a valid
+||| file path body.
+public export
+record DBName where
+  constructor MkDBName
+  value : Body
+
+%runElab derive "DBName" [Show,Eq,Ord]
+
+export %inline
+Interpolation DBName where interpolate = interpolate . value
+
+export %inline
+Cast DBName Body where
+  cast = value
+
+export %inline
+Head : DBName
+Head = MkDBName "HEAD"
+
+export %inline
+All : DBName
+All = MkDBName "all"

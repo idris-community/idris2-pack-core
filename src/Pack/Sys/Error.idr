@@ -1,7 +1,7 @@
 module Pack.Sys.Error
 
 import Derive.Prelude
-import Pack.Logging
+import Pack.Util
 import System.File
 import public Pack.Sys.Arg
 
