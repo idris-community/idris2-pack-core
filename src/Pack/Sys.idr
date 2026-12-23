@@ -1,7 +1,7 @@
 module Pack.Sys
 
 import Data.String
-import Pack.Toml
+import Pack.TOML
 import System.Directory
 import System.Escape
 import Text.ILex

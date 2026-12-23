@@ -1,4 +1,4 @@
-module Pack.Toml
+module Pack.TOML
 
 import Data.SortedMap as M
 import Idris.Package.Types
