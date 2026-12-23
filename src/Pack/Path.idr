@@ -179,5 +179,3 @@ Interpolation TmpDir where
 export %inline
 tmpDir : (td : TmpDir) => Path Abs
 tmpDir {td = TD dir} = dir
-
-

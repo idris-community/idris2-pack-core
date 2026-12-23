@@ -1,6 +1,6 @@
 module Pack.Test.Mock
 
-import public Control.Monad.MErr
+import public Control.Monad.MCancel
 import public Data.Linear.ELift1
 import public Data.Linear.Ref1
 import public Pack.Logging
@@ -35,6 +35,12 @@ MErr Mock where
   appImpl ff fv   = bindImpl ff (`mapImpl` fv)
 
 export
+MCancel Mock where
+  canceled          = pure ()
+  uncancelable body = body id
+  onCancel fa _     = fa
+
+export
 Logging Mock where
   putLogMsg s = M $ \m => f1ToE1 $ mod1 m.logs (:<s)
 
@@ -62,7 +68,7 @@ mock act =
   run1 $ \t =>
    let lref # t := ref1 {a = SnocList String} [<] t
        iref # t := ref1 {a = String} "yes" t
-       res  # t := toResult (run act (MS lref iref) t)
+       res  # t := toResult (Mock.run act (MS lref iref) t)
        ls   # t := read1 lref t
     in R (ls <>> []) res # t
 
