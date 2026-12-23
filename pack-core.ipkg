@@ -10,7 +10,9 @@ depends    = base
            , idris2
            , ilex-toml
 
-modules = Pack.DB.Types
+modules = Pack.DB.TOML
+        , Pack.DB.Tree
+        , Pack.DB.Types
 
         , Pack.Git
         , Pack.Git.Consts
@@ -25,5 +27,5 @@ modules = Pack.DB.Types
         , Pack.Sys.Error
         , Pack.Sys.Interface
 
-        , Pack.Toml
+        , Pack.TOML
         , Pack.Util
