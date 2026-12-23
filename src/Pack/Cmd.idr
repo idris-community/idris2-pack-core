@@ -7,9 +7,6 @@ import public Pack.Cmd.Interface
 
 %default total
 
--- lineBufferedCmd : Env => CmdArgList -> CmdArgList
--- lineBufferedCmd args = lineBufferingCmd %search ++ args
-
 setCmd : CmdArgList -> SysErr -> SysErr
 setCmd args (Sys _ c) = Sys args c
 setCmd _    x         = x
@@ -41,7 +38,7 @@ parameters {auto irun : Run m}
   ||| Tries to run a system command.
   covering export %inline
   sys : (cmd : CmdArgList) -> m es ()
-  sys = sysAndLog Silence
+  sys = sysAndLog {lbuf = LB []} Silence
 
   ||| Tries to run a system command prefixed with the given
   ||| environment variables.
@@ -53,8 +50,15 @@ parameters {auto irun : Run m}
   sysWithEnv : CmdArgList -> List EnvVar -> m es ()
   sysWithEnv cmd env = sys (cmdWithEnv cmd env)
 
+  ||| Like `sysWithEnv` but logs the commands output to stdout
+  ||| using the given log level.
   export covering %inline
-  sysWithEnvAndLog : LogLevel -> CmdArgList -> List EnvVar -> m es ()
+  sysWithEnvAndLog :
+       {auto lbuf : LineBufferingCmd}
+    -> LogLevel
+    -> CmdArgList
+    -> List EnvVar
+    -> m es ()
   sysWithEnvAndLog lvl cmd env = sysAndLog lvl (cmdWithEnv cmd env)
 
   ||| Tries to run a system command prefixed with the given
