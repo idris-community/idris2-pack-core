@@ -1,9 +1,9 @@
-module Pack.Cmd
+module Pack.Sys
 
 import Data.String
 import System.Escape
 import System.Directory
-import public Pack.Cmd.Interface
+import public Pack.Sys.Interface
 
 %default total
 
@@ -11,7 +11,7 @@ setCmd : CmdArgList -> SysErr -> SysErr
 setCmd args (Sys _ c) = Sys args c
 setCmd _    x         = x
 
-parameters {auto irun : Run m}
+parameters {auto irun : Sys m}
            {auto herr : Has SysErr es}
 
   ||| Checks if a file at the given location exists.
@@ -236,7 +236,7 @@ parameters {auto irun : Run m}
   patch : (original, patch : File Abs) -> m es ()
   patch o p = sys ["patch", o, p]
 
-parameters {auto irun : Run m}
+parameters {auto irun : Sys m}
            {auto herr : Has SysErr es}
            {auto ref  : LogRef}
 

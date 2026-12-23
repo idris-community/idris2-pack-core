@@ -1,8 +1,8 @@
 module Pack.Git
 
-import public Pack.Cmd
 import public Pack.Git.Consts
 import public Pack.Package
+import public Pack.Sys
 import Data.String
 
 %default total
@@ -26,7 +26,7 @@ export %inline
 gitCacheDir : (pd : PackDirs) => (url : URL) -> Path Abs
 gitCacheDir url = pd.cache <//> "git" <//> url
 
-parameters {auto irun : Run m}
+parameters {auto irun : Sys m}
            {auto herr : Has SysErr es}
 
   ||| Clones a Git repository to the given destination
