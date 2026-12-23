@@ -24,15 +24,18 @@ interface Prompt m => Run m where
   ||| Returns the path of the current directory (if any)
   rawCurDir : m es (Maybe String)
 
-  ||| Changes the current directory to the given path
-  rawChgDir : Has SysErr es => String -> m es ()
+  ||| Changes the working directory
+  chgDir : Has SysErr es => Path Abs -> m es ()
 
-  ||| Changes the current directory to the given path
-  rawEntries : Has SysErr es => String -> m es (List String)
+  ||| Lists the entries in the given directory
+  rawEntries : Has SysErr es => Path Abs -> m es (List String)
 
-  ||| Changes the current directory to the given path
+  ||| Returns the content found at the given file path
   covering
-  rawReadFile : Has SysErr es => String -> m es String
+  read : Has SysErr es => File Abs -> m es String
+
+  ||| Writes a string to the file at the given file path
+  rawWriteFile : Has SysErr es => File Abs -> String -> m es ()
 
 --------------------------------------------------------------------------------
 -- Implementation
@@ -63,17 +66,22 @@ Run (Elin World) where
 
   rawCurDir = liftIO currentDir
 
-  rawChgDir s =
-    liftIO (changeDir s) >>= \case
+  chgDir s =
+    liftIO (changeDir $ interpolate s) >>= \case
       False => throw $ ChangeDir s
       True  => pure ()
 
   rawEntries s =
-    liftIO (listDir s) >>= \case
+    liftIO (listDir $ interpolate s) >>= \case
       Left x   => throw (DirEntries s x)
       Right ss => pure ss
 
-  rawReadFile s =
-    liftIO (readFile s) >>= \case
+  read s =
+    liftIO (readFile $ interpolate s) >>= \case
       Left x  => throw (ReadFile s x)
       Right s => pure s
+
+  rawWriteFile s c =
+    liftIO (writeFile "\{s}" c) >>= \case
+      Left x   => throw (WriteFile s x)
+      Right () => pure ()

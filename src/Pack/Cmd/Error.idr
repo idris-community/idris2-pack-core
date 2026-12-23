@@ -18,19 +18,19 @@ data SysErr : Type where
   NoTmpDir  : SysErr
 
   ||| Failed to read the given file
-  ReadFile   : (path : String) -> (err : FileError) -> SysErr
+  ReadFile   : (path : File Abs) -> (err : FileError) -> SysErr
 
   ||| Failed to write to the given file
-  WriteFile  : (path : String) -> (err : FileError) -> SysErr
+  WriteFile  : (path : File Abs) -> (err : FileError) -> SysErr
 
   ||| Failed to read the content of a directory
-  DirEntries : (path : String) -> (err : FileError) -> SysErr
+  DirEntries : (path : Path Abs) -> (err : FileError) -> SysErr
 
   ||| Error when running the given system command
   Sys        : (cmd : CmdArgList) -> (err : Int) -> SysErr
 
   ||| Error when changing into the given directory
-  ChangeDir  : (path : String) -> SysErr
+  ChangeDir  : (path : Path Abs) -> SysErr
 
 %runElab derive "FileError" [Show,Eq]
 %runElab derive "SysErr" [Show,Eq]

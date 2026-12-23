@@ -99,22 +99,18 @@ parameters {auto irun : Run m}
       FP (PAbs u sx) => pure (PAbs u sx)
       FP (PRel _)    => throw NoCurDir
 
-  ||| Changes the working directory
-  export %inline
-  chgDir : (dir : Path Abs) -> m es ()
-  chgDir = rawChgDir . interpolate
-
   ||| Runs an action in the given directory, changing back
   ||| to the current directory afterwards.
   export
   inDir : (dir : Path Abs) -> (act : Path Abs -> m es a) -> m es a
-  inDir dir act =
-    curDir >>= \cur => guarantee (chgDir dir >> act dir) (dropErrs $ chgDir cur)
+  inDir dir act = do
+    cur <- curDir
+    guarantee (chgDir dir >> act dir) (dropErrs $ chgDir {es = [SysErr]} cur)
 
   ||| Returns the names of entries in a directory
   export
   entries : (dir : Path Abs) -> m es (List Body)
-  entries dir = mapMaybe parse <$> rawEntries "\{dir}"
+  entries dir = mapMaybe parse <$> rawEntries dir
 
   ||| Returns the names of toml files in a directory
   export
@@ -210,11 +206,6 @@ parameters {auto irun : Run m}
   rmFile : (f : File Abs) -> m es ()
   rmFile f = when !(fileExists f) $ sys ["rm", f]
 
-  ||| Tries to read the content of a file
-  export covering %inline
-  read : File Abs -> m es String
-  read = rawReadFile . interpolate
-
   ||| Reads the content of a file if it exists, otherwise
   ||| returns the given alternative string.
   export covering
@@ -222,36 +213,33 @@ parameters {auto irun : Run m}
   readIfExists file alt = do
     True <- fileExists file | False => pure alt
     read file
---
--- ||| Tries to write a string to a file.
--- ||| The file's parent directory is created if
--- ||| it does not yet exist.
--- export covering
--- write : HasIO io => File Abs -> String -> EitherT PackErr io ()
--- write file str = do
---   mkDir file.parent
---   eitherIO (WriteFile file) (writeFile "\{file}" str)
---
--- ||| Creates a symbolic link from one path to another,
--- ||| remove a link at path `to` if there already is one.
--- export
--- link : HasIO io => (from : Path Abs) -> (to : File Abs) -> EitherT PackErr io ()
--- link from to = do
---   rmFile to
---   mkDir to.parent
---   sys ["ln", "-s", from, to]
---
--- ||| Copy a file.
--- export
--- copyFile : HasIO io => (from,to : File Abs) -> EitherT PackErr io ()
--- copyFile from to = do
---   mkDir to.parent
---   sys ["cp", from, to]
---
--- ||| Patch a file
--- export
--- patch :  {auto _ : HasIO io}
---   -> (original : File Abs)
---   -> (patch    : File Abs)
---   -> EitherT PackErr io ()
--- patch o p = sys ["patch", o, p]
+
+  ||| Tries to write a string to a file.
+  ||| The file's parent directory is created if
+  ||| it does not yet exist.
+  export covering
+  write : File Abs -> String -> m es ()
+  write file str = do
+    mkDir file.parent
+    rawWriteFile file str
+
+  ||| Creates a symbolic link from one path to another,
+  ||| remove a link at path `to` if there already is one.
+  export
+  link : (from : Path Abs) -> (to : File Abs) -> m es ()
+  link from to = do
+    rmFile to
+    mkDir to.parent
+    sys ["ln", "-s", from, to]
+
+  ||| Copy a file.
+  export
+  copyFile : (from,to : File Abs) -> m es ()
+  copyFile from to = do
+    mkDir to.parent
+    sys ["cp", from, to]
+
+  ||| Patch a file
+  export
+  patch : (original, patch : File Abs) -> m es ()
+  patch o p = sys ["patch", o, p]
