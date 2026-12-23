@@ -1,6 +1,6 @@
-module Pack.Cmd.Arg
+module Pack.Sys.Arg
 
-import public Pack.Cmd.Environment
+import public Pack.Sys.Environment
 import Data.String
 import System.Escape
 

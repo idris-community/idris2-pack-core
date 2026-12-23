@@ -1,9 +1,9 @@
-module Pack.Cmd.Error
+module Pack.Sys.Error
 
 import Derive.Prelude
 import Pack.Logging
 import System.File
-import public Pack.Cmd.Arg
+import public Pack.Sys.Arg
 
 %default total
 %language ElabReflection

@@ -1,6 +1,6 @@
-module Pack.Cmd.Interface
+module Pack.Sys.Interface
 
-import public Pack.Cmd.Error
+import public Pack.Sys.Error
 import public Pack.Logging
 import System
 import System.Directory
@@ -50,7 +50,7 @@ getLineBufferingCmd = findCmd Variants
 --------------------------------------------------------------------------------
 
 public export
-interface Prompt m => Run m where
+interface Prompt m => Sys m where
   ||| Tries to run a system command while logging its output.
   covering
   sysAndLog :
@@ -101,7 +101,7 @@ lineBufferedCmd : LineBufferingCmd => CmdArgList -> CmdArgList
 lineBufferedCmd @{lb} args = lb.lineBufferingCmd ++ args
 
 export
-Run (Elin World) where
+Sys (Elin World) where
   sysAndLog lvl cmd =
    let c := escapeCmd $ lineBufferedCmd cmd
     in liftIO (runProcessingOutput (logCmdOutput lvl) c) >>= \case

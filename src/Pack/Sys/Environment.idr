@@ -1,4 +1,4 @@
-module Pack.Cmd.Environment
+module Pack.Sys.Environment
 
 import Derive.Prelude
 import public Pack.Path

@@ -9,12 +9,15 @@ depends    = base
            , filepath
            , idris2
 
-modules = Pack.Cmd
-        , Pack.Cmd.Arg
-        , Pack.Cmd.Environment
-        , Pack.Cmd.Error
-        , Pack.Cmd.Interface
+modules = Pack.Git
+        , Pack.Git.Consts
 
         , Pack.Logging
         , Pack.Package
         , Pack.Path
+
+        , Pack.Sys
+        , Pack.Sys.Arg
+        , Pack.Sys.Environment
+        , Pack.Sys.Error
+        , Pack.Sys.Interface
