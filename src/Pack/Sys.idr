@@ -1,8 +1,11 @@
 module Pack.Sys
 
 import Data.String
-import System.Escape
+import Pack.Toml
 import System.Directory
+import System.Escape
+import Text.ILex
+import Text.ParseError
 import public Pack.Sys.Interface
 
 %default total
@@ -235,6 +238,40 @@ parameters {auto irun : Sys m}
   export
   patch : (original, patch : File Abs) -> m es ()
   patch o p = sys ["patch", o, p]
+
+--------------------------------------------------------------------------------
+--          Reading a TOML File
+--------------------------------------------------------------------------------
+
+  ||| Reads a file and converts its content to a TOML value.
+  export covering
+  readTOML :  Has TOMLErr es => File Abs -> m es TomlValue
+  readTOML file = do
+    str <- read file
+    case parseString toml (FileSrc "\{file}") str of
+      Right v => pure (TTbl v)
+      Left x  => throw $ TOMLParse "\{x}"
+
+  ||| Reads a file, converts its content to a TOML value, and
+  ||| extracts an Idris value from this.
+  export covering
+  readFromTOML : Has TOMLErr es => (0 a : Type) -> FromTOML a => File Abs
+    -> m es a
+  readFromTOML _ file = readTOML file >>= injectEither . fromTOML file
+
+  ||| Reads a file, converts its content to a TOML value, and
+  ||| extracts an Idris value from this.
+  export covering
+  readOptionalFromTOML :
+       {auto h : Has TOMLErr es}
+    -> (0 a : Type)
+    -> {auto _ : FromTOML a}
+    -> File Abs
+    -> m es a
+  readOptionalFromTOML a f =
+    fileExists f >>= \case
+      True  => readFromTOML a f
+      False => injectEither $ fromTOML f (TTbl empty)
 
 parameters {auto irun : Sys m}
            {auto herr : Has SysErr es}

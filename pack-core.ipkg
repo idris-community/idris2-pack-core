@@ -8,8 +8,11 @@ depends    = base
            , elin
            , filepath
            , idris2
+           , ilex-toml
 
-modules = Pack.Git
+modules = Pack.DB.Types
+
+        , Pack.Git
         , Pack.Git.Consts
 
         , Pack.Logging
@@ -21,3 +24,6 @@ modules = Pack.Git
         , Pack.Sys.Environment
         , Pack.Sys.Error
         , Pack.Sys.Interface
+
+        , Pack.Toml
+        , Pack.Util
