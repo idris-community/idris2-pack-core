@@ -13,7 +13,6 @@ setCmd _    x         = x
 
 parameters {auto irun : Run m}
            {auto herr : Has SysErr es}
-           {auto ref  : LogRef}
 
   ||| Checks if a file at the given location exists.
   export %inline
@@ -38,7 +37,7 @@ parameters {auto irun : Run m}
   ||| Tries to run a system command.
   covering export %inline
   sys : (cmd : CmdArgList) -> m es ()
-  sys = sysAndLog {lbuf = LB []} Silence
+  sys = sysAndLog {ref = MkLogRef Silence,lbuf = LB []} Info
 
   ||| Tries to run a system command prefixed with the given
   ||| environment variables.
@@ -49,17 +48,6 @@ parameters {auto irun : Run m}
   covering export %inline
   sysWithEnv : CmdArgList -> List EnvVar -> m es ()
   sysWithEnv cmd env = sys (cmdWithEnv cmd env)
-
-  ||| Like `sysWithEnv` but logs the commands output to stdout
-  ||| using the given log level.
-  export covering %inline
-  sysWithEnvAndLog :
-       {auto lbuf : LineBufferingCmd}
-    -> LogLevel
-    -> CmdArgList
-    -> List EnvVar
-    -> m es ()
-  sysWithEnvAndLog lvl cmd env = sysAndLog lvl (cmdWithEnv cmd env)
 
   ||| Tries to run a system command prefixed with the given
   ||| environment variables returning its output.
@@ -247,3 +235,18 @@ parameters {auto irun : Run m}
   export
   patch : (original, patch : File Abs) -> m es ()
   patch o p = sys ["patch", o, p]
+
+parameters {auto irun : Run m}
+           {auto herr : Has SysErr es}
+           {auto ref  : LogRef}
+
+  ||| Like `sysWithEnv` but logs the commands output to stdout
+  ||| using the given log level.
+  export covering %inline
+  sysWithEnvAndLog :
+       {auto lbuf : LineBufferingCmd}
+    -> LogLevel
+    -> CmdArgList
+    -> List EnvVar
+    -> m es ()
+  sysWithEnvAndLog lvl cmd env = sysAndLog lvl (cmdWithEnv cmd env)

@@ -15,6 +15,9 @@ modules = Pack.Cmd
         , Pack.Cmd.Error
         , Pack.Cmd.Interface
 
+        , Pack.Git
+        , Pack.Git.Consts
+
         , Pack.Logging
         , Pack.Package
         , Pack.Path
