@@ -8,11 +8,58 @@ import System.File
 
 %default total
 
+--------------------------------------------------------------------------------
+-- Line Buffering
+--------------------------------------------------------------------------------
+
+||| A wrapper for a command list of a shell command which allows to do
+||| line buffering.
+public export
+record LineBufferingCmd where
+  [noHints]
+  constructor LB
+  lineBufferingCmd : CmdArgList
+
+Variants : List (String, CmdArgList)
+Variants =
+  [ ("stdbuf",  ["-oL"])
+  , ("gstdbuf", ["-oL"])
+  ]
+
+silence : CmdArg
+silence = NoEscape "> /dev/null 2> /dev/null"
+
+||| Verifies if one of the commands listed in `variants`
+||| is installed and working as expected.
+|||
+||| If this fails, no line buffering is used.
+export
+getLineBufferingCmd : HasIO io => io LineBufferingCmd
+getLineBufferingCmd = findCmd Variants
+
+  where
+    findCmd : List (String, CmdArgList) -> io LineBufferingCmd
+    findCmd [] = pure $ LB []
+    findCmd ((c, as)::r) = do
+      0 <- system $ escapeCmd ["type", c, silence]       | _ => findCmd r
+      0 <- system $ escapeCmd [ c, "-oL", "ls", silence] | _ => findCmd r
+      pure $ LB $ c::as
+
+--------------------------------------------------------------------------------
+-- Interface
+--------------------------------------------------------------------------------
+
 public export
 interface Prompt m => Run m where
   ||| Tries to run a system command while logging its output.
   covering
-  sysAndLog : Has SysErr es => LogRef => LogLevel -> CmdArgList -> m es ()
+  sysAndLog :
+       {auto hase : Has SysErr es}
+    -> {auto ref  : LogRef}
+    -> {auto lbuf : LineBufferingCmd}
+    -> LogLevel
+    -> CmdArgList
+    -> m es ()
 
   ||| Tries to run a system command returning its output
   covering
@@ -50,12 +97,16 @@ logCmdOutput lvl msg =
   when (msg /= "" && lvl >= ref.level) $ putStr (logMessage lvl msg [])
 
 export
+lineBufferedCmd : LineBufferingCmd => CmdArgList -> CmdArgList
+lineBufferedCmd @{lb} args = lb.lineBufferingCmd ++ args
+
+export
 Run (Elin World) where
-  -- TODO: line buffering
   sysAndLog lvl cmd =
-    liftIO (runProcessingOutput (logCmdOutput lvl) $ escapeCmd cmd) >>= \case
-      0 => pure ()
-      n => throw (Sys cmd $ cast n)
+   let c := escapeCmd $ lineBufferedCmd cmd
+    in liftIO (runProcessingOutput (logCmdOutput lvl) c) >>= \case
+         0 => pure ()
+         n => throw (Sys cmd $ cast n)
 
   sysRun cmd =
     liftIO (run $ escapeCmd cmd) >>= \case
