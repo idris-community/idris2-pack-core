@@ -22,6 +22,10 @@ public export
 0 Graph : Type -> Type
 Graph a = SortedMap a (List a)
 
+export
+neighbours : Graph a -> a -> List a
+neighbours g k = fromMaybe [] $ lookup k g
+
 ||| Returns the graph with all edges inverted
 export
 invertGraph : Ord a => Graph a -> Graph a
@@ -124,3 +128,100 @@ parameters {0 a     : Type}
       children ref "" cs
       ss  <- (<>> []) <$> read1 ref
       pure $ if rev then unlines (reverse ss) else unlines ss
+
+--------------------------------------------------------------------------------
+-- Biconnected Components (Cycles)
+--------------------------------------------------------------------------------
+
+record Depth where
+  constructor D
+  round : Nat
+  depth : Nat
+
+Eq Depth where
+  D r1 d1 == D r2 d2 = r1 == r2 && d1 == d2
+
+Ord Depth where
+  compare (D r1 d1) (D r2 d2) =
+    case r1 == r2 of
+      True => compare d1 d2
+      _    => GT
+
+inc : Depth -> Depth
+inc (D r d) = D r $ S d
+
+0 Stack : Type -> Type -> Type
+Stack s a = Ref s (SnocList a)
+
+0 Comps : Type -> Type -> Type
+Comps s a = Ref s (List (List a))
+
+0 Depths : Type -> Type -> Type
+Depths s a = Ref s (SortedMap a Depth)
+
+getDepth : Depths s a -> a -> F1 s (Maybe Depth)
+getDepth r k t =
+ let m # t := read1 r t
+  in lookup k m # t
+
+setDepth : Depths s a -> a -> Depth -> F1' s
+setDepth r k v t = mod1 r (insert k v) t
+
+pop : Stack s k -> F1' s
+pop s = mod1 s $ \case (sx:<x) => sx; [<] => [<]
+
+extractComp : Eq a => a -> Stack s a -> Comps s a -> F1' s
+extractComp n sk cs t =
+  let st # t    := read1 sk t
+      (cmp,rem) := go [] st
+      _ # t     := mod1 cs (cmp::) t
+   in write1 sk rem t
+
+  where
+    go : List a -> SnocList a -> (List a, SnocList a)
+    go ys (sx:<x) = if n == x then (x::ys, sx) else go (x::ys) sx
+    go ys [<]     = (ys,[<]) -- this should not happen
+
+parameters {0 s,a    : Type}
+           {auto ord : Ord a}
+           (g        : Graph a)
+           (ds       : Depths s a)
+           (sk       : Stack s a)
+           (cs       : Comps s a)
+
+    covering sc : a -> Depth -> F1 s Depth
+
+    covering scs : List a -> Depth -> F1 s Depth
+    scs []      dpt t = dpt # t
+    scs (x::xs) dpt t =
+      let r2 # t := sc x dpt t
+          r3 # t := scs xs dpt t
+       in min r2 r3 # t
+
+    sc n dpt t =
+      let Nothing # t := getDepth ds n t | Just res # t => res # t
+          _       # t := setDepth ds n dpt t
+          _       # t := mod1 sk (:<n) t
+          dc      # t := scs (neighbours g n) (inc dpt) t
+       in case compare dc dpt of
+            LT => dc # t
+            EQ => let _ # t := extractComp n sk cs t in dc # t
+            GT => let _ # t := Tree.pop sk t in dpt # t
+
+    go : List a -> Nat -> F1 s (List $ List a)
+    go []      d t = read1 cs t
+    go (n::ns) d t =
+      let Nothing # t := getDepth ds n t | _ # t => go ns (S d) t
+          _       # t := assert_total $ sc n (D d 0) t
+       in go ns (S d) t
+
+||| Extracts the biconnected components (cycles)
+||| of a graph (Hopcroft/Tarjan algorithm).
+export
+biconnectedComponents : Ord a => Graph a -> List (List a)
+biconnectedComponents g =
+  run1 $ \t =>
+   let cs # t := ref1 {a = List $ List a} [] t
+       sk # t := ref1 {a = SnocList a} [<] t
+       ds # t := ref1 {a = SortedMap a Depth} empty t
+     in go g ds sk cs (keys g) 0 t
